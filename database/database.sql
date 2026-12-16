@@ -1,10 +1,4 @@
--- Crear base de datos (ejecutar conectado a 'postgres')
-CREATE DATABASE tienda_db;
-
--- Conectarse a la base de datos tienda_db antes de crear la tabla
-\c tienda_db;
-
-CREATE TABLE productos (
+CREATE TABLE IF NOT EXISTS productos (
     id SERIAL PRIMARY KEY,
     codigo VARCHAR(20) NOT NULL UNIQUE,
     nombre VARCHAR(100) NOT NULL,
