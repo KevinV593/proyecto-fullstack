@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: postgres-tienda
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "admin123*"
+      POSTGRES_DB: tienda_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_tienda:/var/lib/postgresql/data
+      - ./database/database.sql:/docker-entrypoint-initdb.d/init.sql
+
+  backend:
+    build: ./backend
+    container_name: api-productos
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: "ejemplo123*"
+      DB_NAME: tienda_db
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+
+volumes:
+  pgdata_tienda:
