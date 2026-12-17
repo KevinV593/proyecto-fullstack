@@ -82,10 +82,9 @@ async function cargarProductos() {
         if (!res.ok) throw new Error('Error al consultar productos');
         const productos = await res.json();
         const filas = document.createDocumentFragment();
-        for (const [indice, p] of productos.entries()) {
+        for (const p of productos) {
             const fila = document.createElement('tr');
-            const numeroFila = productos.length - indice;
-            for (const valor of [numeroFila, p.codigo, p.nombre, p.categoria, '$' + Number(p.precio).toFixed(2), p.stock]) {
+            for (const valor of [p.id, p.codigo, p.nombre, p.categoria, '$' + Number(p.precio).toFixed(2), p.stock]) {
                 fila.insertCell().textContent = valor;
             }
             const acciones = fila.insertCell();
@@ -170,7 +169,7 @@ async function prepararEdicion(id) {
         document.getElementById('precio').value = p.precio;
         document.getElementById('stock').value = p.stock;
 
-        formTitulo.textContent = `Editando producto ${p.codigo}`;
+        formTitulo.textContent = `Editando Producto #${p.id}`;
         btnCancelar.classList.remove('oculto');
     } catch (error) {
         mostrarAlerta('Error al obtener datos del producto', 'error');
