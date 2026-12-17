@@ -19,7 +19,7 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       DB_USER: postgres
-      DB_PASSWORD: "ejemplo123*"
+      DB_PASSWORD: "admin123*"
       DB_NAME: tienda_db
       PORT: 3000
     ports:
