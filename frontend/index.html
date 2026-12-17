@@ -19,11 +19,16 @@
             <div class="grid-form">
                 <div class="campo">
                     <label for="codigo">Código *</label>
-                    <input type="text" id="codigo" placeholder="Ej. PRD-003" required>
+                    <div class="selector-codigo">
+                        <button type="button" id="bajarCodigo" aria-label="Bajar número del código">−</button>
+                        <input type="text" id="codigo" value="PRD-001" maxlength="20" readonly>
+                        <button type="button" id="subirCodigo" aria-label="Subir número del código">+</button>
+                    </div>
                 </div>
                 <div class="campo">
                     <label for="nombre">Nombre del Producto *</label>
-                    <input type="text" id="nombre" placeholder="Ej. Teclado Mecánico" required>
+                    <input type="text" id="nombre" maxlength="100" pattern=" *(?:\p{L}\p{M}* *)+" aria-describedby="ayudaNombre" placeholder="Ej. Teclado Mecánico" required>
+                    <small id="ayudaNombre">Solo letras y espacios, hasta 100 caracteres.</small>
                 </div>
                 <div class="campo">
                     <label for="categoria">Categoría *</label>
@@ -37,11 +42,11 @@
                 </div>
                 <div class="campo">
                     <label for="precio">Precio ($) *</label>
-                    <input type="number" id="precio" step="0.01" min="0.01" placeholder="0.00" required>
+                    <input type="text" id="precio" inputmode="decimal" maxlength="11" pattern="(?:[0-9]{1,8}(?:[.,][0-9]{1,2})?|[.,][0-9]{1,2})" title="Hasta 8 dígitos enteros y 2 decimales" placeholder="0.00" required>
                 </div>
                 <div class="campo">
                     <label for="stock">Stock *</label>
-                    <input type="number" id="stock" min="0" step="1" placeholder="0" required>
+                    <input type="text" id="stock" inputmode="numeric" maxlength="10" pattern="[0-9]{1,10}" title="Entero entre 0 y 2.147.483.647" placeholder="0" required>
                 </div>
             </div>
 

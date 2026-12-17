@@ -5,6 +5,52 @@ const tabla = document.getElementById('tablaProductos');
 const alerta = document.getElementById('alerta');
 const btnCancelar = document.getElementById('btnCancelar');
 const formTitulo = document.getElementById('formTitulo');
+const campoCodigo = document.getElementById('codigo');
+const campoNombre = document.getElementById('nombre');
+const bajarCodigo = document.getElementById('bajarCodigo');
+const subirCodigo = document.getElementById('subirCodigo');
+// VARCHAR(20) deja 16 dígitos después de PRD-.
+const maxNumeroCodigo = 9999999999999999n;
+
+function numeroCodigo() {
+    const partes = /^PRD-(\d+)$/.exec(campoCodigo.value);
+    return partes ? BigInt(partes[1]) : 0n;
+}
+
+function mostrarCodigo(codigo) {
+    campoCodigo.value = codigo;
+    const numero = numeroCodigo();
+    bajarCodigo.disabled = numero === 0n;
+    subirCodigo.disabled = numero === maxNumeroCodigo;
+}
+
+function cambiarCodigo(paso) {
+    const numero = numeroCodigo() + paso;
+    if (numero >= 0n && numero <= maxNumeroCodigo) {
+        mostrarCodigo('PRD-' + numero.toString().padStart(3, '0'));
+    }
+}
+
+bajarCodigo.addEventListener('click', () => cambiarCodigo(-1n));
+subirCodigo.addEventListener('click', () => cambiarCodigo(1n));
+
+function letrasYEspacios(texto) {
+    return (texto.normalize('NFC').match(/\p{L}\p{M}*| /gu) || []).join('');
+}
+
+function filtrarNombre(evento) {
+    if (evento.isComposing) return;
+    const original = campoNombre.value;
+    const limpio = letrasYEspacios(original);
+    if (limpio !== original) {
+        const posicion = letrasYEspacios(original.slice(0, campoNombre.selectionStart)).length;
+        campoNombre.value = limpio;
+        campoNombre.setSelectionRange(posicion, posicion);
+    }
+}
+
+campoNombre.addEventListener('input', filtrarNombre);
+campoNombre.addEventListener('compositionend', filtrarNombre);
 
 document.addEventListener('DOMContentLoaded', () => {
     cargarProductos();
@@ -70,11 +116,11 @@ form.addEventListener('submit', async (e) => {
 
     const id = document.getElementById('productoId').value;
     const payload = {
-        codigo: document.getElementById('codigo').value.trim(),
-        nombre: document.getElementById('nombre').value.trim(),
+        codigo: campoCodigo.value,
+        nombre: campoNombre.value.trim(),
         categoria: document.getElementById('categoria').value,
-        precio: parseFloat(document.getElementById('precio').value),
-        stock: parseInt(document.getElementById('stock').value, 10)
+        precio: Number(document.getElementById('precio').value.replace(',', '.')),
+        stock: Number(document.getElementById('stock').value)
     };
 
     if (!payload.codigo || !payload.nombre || !payload.categoria) {
@@ -83,8 +129,8 @@ form.addEventListener('submit', async (e) => {
     if (isNaN(payload.precio) || payload.precio <= 0) {
         return mostrarAlerta('El precio debe ser mayor a 0.', 'error');
     }
-    if (isNaN(payload.stock) || payload.stock < 0) {
-        return mostrarAlerta('El stock no puede ser negativo.', 'error');
+    if (!Number.isInteger(payload.stock) || payload.stock < 0 || payload.stock > 2147483647) {
+        return mostrarAlerta('El stock debe ser un entero entre 0 y 2.147.483.647.', 'error');
     }
 
     const metodo = id ? 'PUT' : 'POST';
@@ -117,8 +163,8 @@ async function prepararEdicion(id) {
         const p = await res.json();
 
         document.getElementById('productoId').value = p.id;
-        document.getElementById('codigo').value = p.codigo;
-        document.getElementById('nombre').value = p.nombre;
+        mostrarCodigo(p.codigo);
+        campoNombre.value = p.nombre;
         document.getElementById('categoria').value = p.categoria;
         document.getElementById('precio').value = p.precio;
         document.getElementById('stock').value = p.stock;
@@ -150,6 +196,7 @@ btnCancelar.addEventListener('click', resetearFormulario);
 
 function resetearFormulario() {
     form.reset();
+    mostrarCodigo(campoCodigo.defaultValue);
     document.getElementById('productoId').value = '';
     formTitulo.textContent = 'Registrar Nuevo Producto';
     btnCancelar.classList.add('oculto');

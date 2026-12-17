@@ -17,16 +17,29 @@ app.use('/api', (req, res, next) => {
     next();
 });
 
+const mensajeFormatoCodigo = 'El código debe tener el formato PRD-001, PRD-010 o PRD-1000.';
+
+function codigoValido(codigo) {
+    return /^PRD-(?:[0-9]{3}|[1-9][0-9]{3,15})$/.test(codigo);
+}
+
 function validarProducto(data) {
-    const { codigo, nombre, categoria, precio, stock } = data;
+    const { codigo, nombre, categoria, precio, stock } = data ?? {};
     if (!codigo || !nombre || !categoria || precio === undefined || stock === undefined) {
         return 'Todos los campos (codigo, nombre, categoria, precio, stock) son obligatorios.';
     }
-    if (typeof precio !== 'number' || Number.isNaN(precio) || precio <= 0) {
-        return 'El precio debe ser un número mayor a 0.';
+    if (typeof codigo !== 'string' || codigo.length > 20) return mensajeFormatoCodigo;
+    if (typeof nombre !== 'string' || nombre.length > 100 || !/^ *(?:\p{L}\p{M}* *)+$/u.test(nombre)) {
+        return 'El nombre debe contener solo letras y espacios, con un máximo de 100 caracteres.';
     }
-    if (!Number.isInteger(stock) || stock < 0) {
-        return 'El stock debe ser un número entero mayor o igual a 0.';
+    if (typeof categoria !== 'string' || !categoria.trim() || categoria.length > 50) {
+        return 'La categoría debe contener entre 1 y 50 caracteres.';
+    }
+    if (!Number.isFinite(precio) || precio < 0.01 || precio > 99999999.99 || precio !== Number(precio.toFixed(2))) {
+        return 'El precio debe estar entre 0,01 y 99.999.999,99, con un máximo de dos decimales.';
+    }
+    if (!Number.isInteger(stock) || stock < 0 || stock > 2147483647) {
+        return 'El stock debe ser un entero entre 0 y 2.147.483.647.';
     }
     return null;
 }
@@ -91,6 +104,9 @@ app.post('/api/productos', async (req, res) => {
     }
 
     const { codigo, nombre, categoria, precio, stock } = req.body;
+    if (!codigoValido(codigo.trim())) {
+        return res.status(400).json({ error: mensajeFormatoCodigo });
+    }
     try {
         const result = await pool.query(
             `INSERT INTO productos (codigo, nombre, categoria, precio, stock)
@@ -126,15 +142,18 @@ app.put('/api/productos/:id', async (req, res) => {
     }
 
     const { codigo, nombre, categoria, precio, stock } = req.body;
+    const formatoValido = codigoValido(codigo.trim());
     try {
+        // Un código anterior al selector puede conservarse al editar otros campos.
         const result = await pool.query(
             `UPDATE productos
              SET codigo = $1, nombre = $2, categoria = $3, precio = $4, stock = $5
-             WHERE id = $6
+             WHERE id = $6 AND ($7::boolean OR codigo = $1)
              RETURNING *`,
-            [codigo.trim(), nombre.trim(), categoria.trim(), precio, stock, id]
+            [codigo.trim(), nombre.trim(), categoria.trim(), precio, stock, id, formatoValido]
         );
         if (result.rows.length === 0) {
+            if (!formatoValido) return res.status(400).json({ error: mensajeFormatoCodigo });
             return res.status(404).json({ error: 'Producto no encontrado para actualizar' });
         }
         notificarCambio();
