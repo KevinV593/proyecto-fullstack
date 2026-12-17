@@ -4,6 +4,7 @@ const path = require('path');
 const pool = require('./db');
 
 const app = express();
+const clientesInventario = new Set();
 app.use(cors());
 app.use(express.json());
 
@@ -41,6 +42,28 @@ app.get('/api/productos', async (req, res) => {
     }
 });
 
+app.get('/api/productos/eventos', (req, res) => {
+    res.set({
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no'
+    });
+    res.write(': conectado\n\n');
+    clientesInventario.add(res);
+
+    const latido = setInterval(() => res.write(': activo\n\n'), 25000);
+    res.once('close', () => {
+        clearInterval(latido);
+        clientesInventario.delete(res);
+    });
+});
+
+function notificarCambio() {
+    for (const cliente of clientesInventario) {
+        cliente.write('event: productos-actualizados\ndata: {}\n\n');
+    }
+}
+
 // 2. GET: Consultar un registro por ID
 app.get('/api/productos/:id', async (req, res) => {
     const id = Number(req.params.id);
@@ -75,6 +98,7 @@ app.post('/api/productos', async (req, res) => {
              RETURNING *`,
             [codigo.trim(), nombre.trim(), categoria.trim(), precio, stock]
         );
+        notificarCambio();
         res.status(201).json({
             ...result.rows[0],
             mensaje: 'Producto creado exitosamente'
@@ -113,6 +137,7 @@ app.put('/api/productos/:id', async (req, res) => {
         if (result.rows.length === 0) {
             return res.status(404).json({ error: 'Producto no encontrado para actualizar' });
         }
+        notificarCambio();
         res.status(200).json({
             ...result.rows[0],
             mensaje: 'Producto actualizado correctamente'
@@ -138,6 +163,7 @@ app.delete('/api/productos/:id', async (req, res) => {
         if (result.rows.length === 0) {
             return res.status(404).json({ error: 'Producto no encontrado para eliminar' });
         }
+        notificarCambio();
         res.status(200).json({ mensaje: 'Producto eliminado correctamente' });
     } catch (error) {
         console.error(error);

@@ -6,7 +6,14 @@ const alerta = document.getElementById('alerta');
 const btnCancelar = document.getElementById('btnCancelar');
 const formTitulo = document.getElementById('formTitulo');
 
-document.addEventListener('DOMContentLoaded', cargarProductos);
+document.addEventListener('DOMContentLoaded', () => {
+    cargarProductos();
+    if ('EventSource' in window) {
+        const eventos = new EventSource(API_URL + '/eventos');
+        eventos.addEventListener('open', cargarProductos);
+        eventos.addEventListener('productos-actualizados', cargarProductos);
+    }
+});
 
 function mostrarAlerta(mensaje, tipo) {
     alerta.textContent = mensaje;
@@ -15,30 +22,46 @@ function mostrarAlerta(mensaje, tipo) {
 }
 
 // 1. Listar productos (GET)
-async function cargarProductos() {
-    try {
-        const res = await fetch(API_URL);
-        const productos = await res.json();
-        tabla.innerHTML = '';
+let cargandoProductos = false;
+let recargaPendiente = false;
 
-        productos.forEach(p => {
-            tabla.innerHTML += `
-                <tr>
-                    <td>${p.id}</td>
-                    <td>${p.codigo}</td>
-                    <td>${p.nombre}</td>
-                    <td>${p.categoria}</td>
-                    <td>$${Number(p.precio).toFixed(2)}</td>
-                    <td>${p.stock}</td>
-                    <td>
-                        <button class="btn-editar" onclick="prepararEdicion(${p.id})">Editar</button>
-                        <button class="btn-eliminar" onclick="eliminarProducto(${p.id})">Eliminar</button>
-                    </td>
-                </tr>
-            `;
-        });
+async function cargarProductos() {
+    if (cargandoProductos) {
+        recargaPendiente = true;
+        return;
+    }
+    cargandoProductos = true;
+    try {
+        const res = await fetch(API_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error('Error al consultar productos');
+        const productos = await res.json();
+        const filas = document.createDocumentFragment();
+        for (const p of productos) {
+            const fila = document.createElement('tr');
+            for (const valor of [p.id, p.codigo, p.nombre, p.categoria, '$' + Number(p.precio).toFixed(2), p.stock]) {
+                fila.insertCell().textContent = valor;
+            }
+            const acciones = fila.insertCell();
+            const editar = document.createElement('button');
+            editar.className = 'btn-editar';
+            editar.textContent = 'Editar';
+            editar.addEventListener('click', () => prepararEdicion(p.id));
+            const eliminar = document.createElement('button');
+            eliminar.className = 'btn-eliminar';
+            eliminar.textContent = 'Eliminar';
+            eliminar.addEventListener('click', () => eliminarProducto(p.id));
+            acciones.append(editar, eliminar);
+            filas.append(fila);
+        }
+        tabla.replaceChildren(filas);
     } catch (error) {
         mostrarAlerta('Error al conectar con el servidor.', 'error');
+    } finally {
+        cargandoProductos = false;
+        if (recargaPendiente) {
+            recargaPendiente = false;
+            cargarProductos();
+        }
     }
 }
 
